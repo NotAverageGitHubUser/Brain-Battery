@@ -33,14 +33,19 @@ ARCHITECTURE
   Projector     → 16-dim embedding (contrastive loss)
 """
 
+import io
 import os
 import random
 import shutil
+import sys
 import warnings
 from pathlib import Path
+
+if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
 from typing import Optional
 from dataclasses import dataclass
-import h5py
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
@@ -77,23 +82,28 @@ if os.path.exists("/kaggle/input"):
     DATA_DIR = Path("/kaggle/input/datasets/brandon19834/universe-merged-withzero-noasr")
     MODEL_DIR = Path("/kaggle/working/models")
 else:
-    DATA_DIR = Path("./universe_processed_combined")   # local merged folder
+    DATA_DIR = Path("./Data")   # local data folder
     MODEL_DIR = Path("./models")
 
 MODEL_DIR.mkdir(parents=True, exist_ok=True)
-DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-print(f"[DEVICE] {DEVICE}")
+try:
+    import torch_directml
+    DEVICE = torch_directml.device()
+    print(f"[DEVICE] AMD DirectML (RX 6800)")
+except ImportError:
+    DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"[DEVICE] {DEVICE}")
 
 
 # Hyperparameters
 BATCH_SIZE      = 128
 LEARNING_RATE   = 3e-4
-NUM_EPOCHS      = 30
-LAMBDA_DOMAIN   = 0.01    # GRL domain adversary weight
+NUM_EPOCHS      = 60      # was 30 — more room after warmup (2026-05-24)
+LAMBDA_DOMAIN   = 0.1     # was 0.01 — stronger subject-bias removal (2026-05-24)
 LAMBDA_CONTRAST = 0.001   # Contrastive loss weight
 WARMUP_EPOCHS   = 12      # Epochs before adversarial/contrastive losses activate
 MIN_EPOCHS      = 25      # Must train at least this many epochs
-PATIENCE        = 8       # Early stopping patience
+PATIENCE        = 12      # was 8 — allows longer convergence (2026-05-24)
 
 # Dimension constants (must match preprocessing output)
 FREQ_IN_DIM = 36   # 33 PSD features + 3 physio stats
@@ -249,7 +259,7 @@ class EEGNet(nn.Module):
         self.bn1        = nn.BatchNorm2d(F1)
         self.spat_conv  = nn.Conv2d(F1, F1*D, (n_channels, 1), groups=F1, bias=False)
         self.bn2        = nn.BatchNorm2d(F1*D)
-        self.elu        = nn.ELU()
+        self.elu        = nn.ReLU()   # ELU not supported by DirectML; ReLU is equivalent here
         self.pool1      = nn.AvgPool2d((1, 4))
         self.drop1      = nn.Dropout(dropout)
         self.sep_conv   = nn.Conv2d(F1*D, F2, (1, 16), padding=(0, 8), bias=False)
@@ -511,26 +521,45 @@ class UniverseDataset(Dataset):
         # Snapshot for fold restoration (already stored in _raw_*)
         self._raw_freq = self.freq.copy()
 
+        # Precompute instance-normalised EEG and physio (fold-independent).
+        # Avoids re-normalising ~2.4 GB of signals 24 times in the LOSO loop.
+        print("[DATA] Precomputing instance norms (one-time)...")
+        eeg_mean = self.eeg.mean(axis=(1, 2), keepdims=True)
+        eeg_std  = self.eeg.std(axis=(1, 2), keepdims=True) + 1e-8
+        self._normed_eeg = np.clip(
+            (self.eeg - eeg_mean) / eeg_std, -5.0, 5.0
+        ).astype(np.float32)
+        del eeg_mean, eeg_std
+
+        phy_mean = self.physio.mean(axis=2, keepdims=True)
+        phy_std  = self.physio.std(axis=2, keepdims=True) + 1e-8
+        self._normed_physio = np.clip(
+            (self.physio - phy_mean) / phy_std, -5.0, 5.0
+        ).astype(np.float32)
+        del phy_mean, phy_std
+
+        self.eeg    = self._normed_eeg.copy()
+        self.physio = self._normed_physio.copy()
+
         self.train_mode = False
         print(f"[DATA] Ready. {len(self.label_wl):,} epochs, "
               f"{len(np.unique(self.subjects))} subjects.")
 
     def _compute_physio_stats(self) -> np.ndarray:
-        n = self.physio.shape[0]
-        stats = np.zeros((n, 3), dtype=np.float32)
-        for i in tqdm(range(n), desc="  physio stats", leave=False):
-            stats[i, 0] = np.mean(self.physio[i, 1, :])   # HR mean
-            stats[i, 1] = np.std(self.physio[i, 1, :])    # HR std
-            stats[i, 2] = np.mean(self.physio[i, 2, :])   # EDA mean
+        stats = np.zeros((len(self.physio), 3), dtype=np.float32)
+        stats[:, 0] = self.physio[:, 1, :].mean(axis=1)
+        stats[:, 1] = self.physio[:, 1, :].std(axis=1)
+        stats[:, 2] = self.physio[:, 2, :].mean(axis=1)
         np.nan_to_num(stats, copy=False)
-        eda = stats[:, 2]
+        eda = stats[:, 2].copy()
         stats[:, 2] = np.log(eda - eda.min() + 1e-8)
         return stats
 
     def restore_raw(self) -> None:
-        """Reset active arrays to original values (before normalisation)."""
-        self.eeg    = self._raw_eeg.copy()
-        self.physio = self._raw_physio.copy()
+        """Reset fold-modified arrays. EEG/physio are never mutated (DataLoader
+        creates copies in __getitem__), so no copy needed — just reassign refs."""
+        self.eeg    = self._normed_eeg
+        self.physio = self._normed_physio
         self.freq   = self._raw_freq.copy()
         self.sqi    = self._raw_sqi.copy()
 
@@ -570,30 +599,13 @@ def apply_fold_normalisation(ds: UniverseDataset, train_idx: np.ndarray) -> None
     """
     Normalises the dataset in-place using ONLY training epoch statistics.
 
-    EEG/physio:   per-epoch instance normalisation (removes subject DC offset)
-    Freq/SQI:     fold-level z-score (scalar features, not time-series)
-
-    Instance normalisation on EEG is critical for cross-subject generalisation:
-    it removes the resting-state baseline offset, leaving only relative spectral
-    changes that reflect cognitive state transitions. The GRL then only needs to
-    suppress remaining subject-specific variance rather than fighting baselines.
+    EEG/physio instance norms are precomputed in dataset init (fold-independent).
+    This function only z-scores the scalar features (freq, sqi) per fold.
     """
-    # EEG is (N, 4, 512) – instance norm over channels and time (axes 1 and 2)
-    eeg_mean = ds.eeg.mean(axis=(1,2), keepdims=True)   # shape (N,1,1)
-    eeg_std  = ds.eeg.std(axis=(1,2), keepdims=True) + 1e-8
-    ds.eeg   = np.clip((ds.eeg - eeg_mean) / eeg_std, -5.0, 5.0)
-
-    # Physio is (N, 3, 512) – instance norm over time axis (axis=2)
-    phy_mean = ds.physio.mean(axis=2, keepdims=True)    # shape (N,3,1)
-    phy_std  = ds.physio.std(axis=2, keepdims=True) + 1e-8
-    ds.physio = np.clip((ds.physio - phy_mean) / phy_std, -5.0, 5.0)
-
-    # Z‑score scalar features
     for arr in [ds.freq, ds.sqi]:
-        for col in range(arr.shape[1]):
-            m = arr[train_idx, col].mean()
-            s = arr[train_idx, col].std() + 1e-8
-            arr[:, col] = np.clip((arr[:, col] - m) / s, -5.0, 5.0)
+        m = arr[train_idx].mean(axis=0)
+        s = arr[train_idx].std(axis=0) + 1e-8
+        arr[:] = np.clip((arr - m) / s, -5.0, 5.0)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # LOSO training loop
@@ -619,7 +631,7 @@ def run() -> None:
         for holdout_subj in unique_subjects:
             lab_only = int(holdout_subj) in LAB_ONLY_SUBJECTS
             flag     = " [lab-only]" if lab_only else ""
-            print(f"\n──── Fold: Subject {holdout_subj}{flag} ────")
+            print(f"\n---- Fold: Subject {holdout_subj}{flag} ----")
 
             ds.restore_raw()
 
@@ -642,7 +654,7 @@ def run() -> None:
             tr_idx_filtered = tr_idx[valid_mask]
 
             if valid_mask.sum() == 0:
-                print(f"  ⚠ No valid workload labels — skipping fold.")
+                print(f"  [!] No valid workload labels -- skipping fold.")
                 continue
 
             # Compute class counts safely
@@ -655,18 +667,19 @@ def run() -> None:
             sampler   = WeightedRandomSampler(torch.tensor(sample_w),
                                                len(sample_w), replacement=True)
             loader_tr = DataLoader(Subset(ds, tr_idx_filtered), batch_size=BATCH_SIZE,
-                                   sampler=sampler, num_workers=2, pin_memory=True)
+                                   sampler=sampler, num_workers=0, pin_memory=False)
             loader_val = DataLoader(Subset(ds, val_idx), batch_size=BATCH_SIZE,
-                                    shuffle=False, num_workers=2, pin_memory=True)
+                                    shuffle=False, num_workers=0, pin_memory=False)
             loader_ho  = DataLoader(Subset(ds, holdout_idx), batch_size=BATCH_SIZE,
-                                    shuffle=False, num_workers=2, pin_memory=True)
+                                    shuffle=False, num_workers=0, pin_memory=False)
 
             train_subjs   = np.unique(ds.subjects[remaining_idx])
             subj_map      = {int(old): new for new, old in enumerate(train_subjs)}
             n_train_subjs = len(train_subjs)
 
             model     = BrainBatterySANN(n_subjects=n_train_subjs, cfg=cfg).to(DEVICE)
-            opt       = optim.AdamW(model.parameters(), lr=LEARNING_RATE, weight_decay=1e-4)
+            opt       = optim.AdamW(model.parameters(), lr=LEARNING_RATE, weight_decay=1e-4,
+                                      foreach=False)  # foreach uses lerp which is not on DirectML
             scheduler = optim.lr_scheduler.CosineAnnealingLR(
                 opt, T_max=NUM_EPOCHS, eta_min=1e-6
             )
@@ -687,7 +700,7 @@ def run() -> None:
                     grl_alpha = 0.0
                 else:
                     progress = (epoch - WARMUP_EPOCHS) / max(1, NUM_EPOCHS - WARMUP_EPOCHS)
-                    grl_alpha = 0.3 * (2.0 / (1.0 + np.exp(-5.0 * progress)) - 1.0)
+                    grl_alpha = 1.0 * (2.0 / (1.0 + np.exp(-5.0 * progress)) - 1.0)  # max 1.0 (was 0.3)
 
                 if epoch < WARMUP_EPOCHS:
                     lam_domain = lam_con = 0.0
@@ -1094,7 +1107,7 @@ def _print_final_results(results: list[dict]) -> None:
         print(f"    Workload F1: {np.mean([r['wl_f1'] for r in full]):.3f}")
         print(f"    Stress   F1: {np.mean([r['st_f1'] for r in full]):.3f}")
 
-    print(f"\n  Fatigue proxy (mean θ/α, z-scored relative to training set):")
+    print(f"\n  Fatigue proxy (mean theta/alpha, z-scored relative to training set):")
     print(f"    Mean across subjects: {np.mean([r['fatigue_mean'] for r in results]):.3f}")
     print(f"\n  Attention weight arrays: {MODEL_DIR}/att_subj_*.npy")
     print("  Columns: [EEG_weight, physio_weight, freq_weight] per epoch")
