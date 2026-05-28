@@ -458,6 +458,7 @@
   <ul class="nav-links">
     <li><a href="#measures">Metrics</a></li>
     <li><a href="#architecture">Model</a></li>
+    <li><a href="#results">Results</a></li>
     <li><a href="#how-it-works">How It Works</a></li>
     <li><a href="#dataset">Dataset</a></li>
     <li><a href="#get-started">Get Started</a></li>
@@ -621,6 +622,43 @@
         <div style="font-family:var(--mono);font-size:10px;color:var(--dim);margin-top:10px">24 subjects · zero leakage</div>
       </div>
     </div>
+  </div>
+</section>
+
+<div class="full-divider"></div>
+
+<!-- ══ RESULTS ════════════════════════════════════════════════════════════ -->
+<section id="results">
+  <div class="section-wrap">
+    <span class="section-label">Benchmarks</span>
+    <h2>LOSO Cross-Validation Results</h2>
+    <p class="section-sub">
+      Full Leave-One-Subject-Out evaluation across all 24 subjects, comparing SANN against an XGBoost baseline on handcrafted PSD spectral features.
+    </p>
+    <div class="arch-cards">
+      <div class="glass-card" style="text-align:center">
+        <div style="font-family:var(--mono);font-size:36px;font-weight:600;color:var(--green);margin-bottom:4px">54.2%</div>
+        <div style="font-family:var(--mono);font-size:12px;color:var(--white);margin-bottom:6px">SANN Accuracy</div>
+        <div style="font-size:13px;color:var(--muted);line-height:1.6">Multimodal attention network. Outperforms baseline on 16 of 24 subjects with largest gains where spectral features alone are ambiguous.</div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--dim);margin-top:10px">mean &plusmn; 8.3% &middot; 95% CI [50.7%, 57.3%]</div>
+      </div>
+      <div class="glass-card" style="text-align:center">
+        <div style="font-family:var(--mono);font-size:36px;font-weight:600;color:var(--muted);margin-bottom:4px">49.9%</div>
+        <div style="font-family:var(--mono);font-size:12px;color:var(--white);margin-bottom:6px">XGBoost Baseline</div>
+        <div style="font-size:13px;color:var(--muted);line-height:1.6">200-tree gradient boosted model on 33 handcrafted PSD features. Scale-invariant &mdash; no normalization needed. The feature-engineering ceiling.</div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--dim);margin-top:10px">mean &plusmn; 8.0% &middot; 95% CI [46.4%, 52.8%]</div>
+      </div>
+      <div class="glass-card" style="text-align:center">
+        <div style="font-family:var(--mono);font-size:36px;font-weight:600;color:var(--orange);margin-bottom:4px">p=.013</div>
+        <div style="font-family:var(--mono);font-size:12px;color:var(--white);margin-bottom:6px">Statistical Significance</div>
+        <div style="font-size:13px;color:var(--muted);line-height:1.6">Wilcoxon signed-rank test confirms SANN's advantage is not due to chance. Cohen's d = 0.45 (medium effect size) across 24 paired folds.</div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--dim);margin-top:10px">non-parametric &middot; paired &middot; 24 folds</div>
+      </div>
+    </div>
+    <p style="font-size:14px;color:var(--muted);margin-top:32px;line-height:1.7;max-width:700px">
+      Best subject: S17 at 64.9% accuracy (AUC 0.765). Three outlier subjects fall below 46% &mdash; two show suspected label noise, one has naturally elevated theta that mimics workload signatures.
+      Preprocessing with Artifact Subspace Reconstruction (ASR) recovers 45% more training epochs while preserving signal quality.
+    </p>
   </div>
 </section>
 

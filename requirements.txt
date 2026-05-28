@@ -8,3 +8,6 @@ xgboost
 matplotlib
 scikit-learn
 anthropic
+asrpy
+mne
+neurokit2

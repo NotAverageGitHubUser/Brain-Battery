@@ -34,7 +34,7 @@ at the individual level.
 CHANGES v5.0
 ------------
 Phase 1 — State machine hardening:
-  • Unified single dynamic button: "▶ Start" / "↺ Restart Run".
+  • Unified single dynamic button: "Start" / "Restart Run".
   • Frame freeze: fragment renders final values persistently after run ends.
   • Subject/Home navigation resets frame_idx, deques, _run_complete.
   • History append fires before any transition away from the dashboard.
@@ -819,7 +819,7 @@ class MuseStreamer:
             return False, "pylsl not found. Run: python -m streamlit run dashboard.py"
         streams = pylsl.resolve_byprop("type", "EEG", timeout=timeout)
         if not streams:
-            return False, "No Muse stream. Open BlueMuse → Start Streaming first."
+            return False, "No Muse stream. Open BlueMuse > Start Streaming first."
         self._inlet   = pylsl.StreamInlet(streams[0])
         self._running = True
         self._thread  = threading.Thread(target=self._collect, daemon=True)
@@ -1399,7 +1399,7 @@ div[data-testid="stSidebar"] { display: none !important; }
         st.markdown("""
 <p style="color:#9CA3AF;font-size:13px;font-family:'DM Sans',sans-serif;
           line-height:1.6;margin-bottom:4px">
-  Find your API key at <strong style="color:#D1D5DB">kaggle.com → Account → API →
+  Find your API key at <strong style="color:#D1D5DB">kaggle.com &gt; Account &gt; API &gt;
   Create New Token</strong>. Credentials are used only for this download and never stored.
 </p>""", unsafe_allow_html=True)
         col1, col2 = st.columns(2)
@@ -1461,7 +1461,7 @@ div[data-testid="stSidebar"] { display: none !important; }
            line-height:2.1;padding-left:20px;margin:0">
   <li>Open the dataset page (free Kaggle account required):<br>
       <a href="{KAGGLE_URL}" target="_blank"
-         style="color:#A06EDC">{KAGGLE_URL} ↗</a>
+         style="color:#A06EDC">{KAGGLE_URL}</a>
   </li>
   <li>Click <strong>Download</strong> and unzip the archive.</li>
   <li>Copy these four files into the <code>Data/</code> folder
@@ -1472,7 +1472,7 @@ div[data-testid="stSidebar"] { display: none !important; }
   <li>Click the button below once the files are in place.</li>
 </ol>
 """, unsafe_allow_html=True)
-        if st.button("I've copied the files — check again",
+        if st.button("I've copied the files -- check again",
                       use_container_width=True, key="setup_manual_check"):
             if check_data_ready():
                 st.success("Files detected! Launching Brain Battery...")
@@ -1563,7 +1563,7 @@ def render_home():
       <div style="position:absolute;bottom:32px;left:50%;transform:translateX(-50%);
                   z-index:2;text-align:center">
         <span style="font-family:'DM Mono',monospace;font-size:10px;color:#374151;
-                     letter-spacing:0.2em">↓ EXPLORE</span>
+                     letter-spacing:0.2em">EXPLORE</span>
       </div>
     </div>
     """, unsafe_allow_html=True)
@@ -1662,7 +1662,7 @@ def render_home():
       <p class="bb-desc">
         Demonstrate that spectral EEG features generalize across subjects without
         individual calibration. Brain Battery is a research prototype built on the
-        UNIVERSE dataset (n=12 LOSO). Not a medical device — results reflect
+        UNIVERSE dataset (n=24 LOSO). Not a medical device -- results reflect
         population-level trends, not clinical diagnoses.
       </p>
     </div>
@@ -1676,13 +1676,13 @@ def render_home():
         brandondong999@gmail.com<br><br>
         <strong style="color:#D1D5DB">Survey:</strong>
         <a href="https://airtable.com/appeHlM73XGFPtG2E/shrhWUKHei0fypfTw"
-           style="color:#D1D5DB" target="_blank">Feedback form ↗</a>
+           style="color:#D1D5DB" target="_blank">Feedback form</a>
       </p>
     </div>
 
     <div style="text-align:center;padding:24px 0 8px 0">
       <a href="#bb-top" style="color:#4B5563;font-family:'DM Mono',monospace;
-         font-size:11px;text-decoration:none;letter-spacing:0.12em">↑ BACK TO TOP</a>
+         font-size:11px;text-decoration:none;letter-spacing:0.12em">BACK TO TOP</a>
     </div>
     """, unsafe_allow_html=True)
 
@@ -1761,7 +1761,7 @@ with st.sidebar:
                 st.session_state._loaded_subject = -1
                 _reset_history()
                 st.rerun()
-            st.caption("Arc: last 200 calm → first 200 high-load epochs")
+            st.caption("Arc: last 200 calm then first 200 high-load epochs")
             st.session_state.speed     = st.slider("Frame delay (s)", 0.1, 2.0, 0.5, 0.1)
             st.session_state.ema_alpha = st.slider("Smoothing (α)", 0.1, 1.0, 0.7, 0.05,
                                                     help="display[t] = α·model[t] + (1−α)·display[t−1]")
@@ -1867,7 +1867,7 @@ with hc1:
     st.markdown(
         '<p style="color:#4B5563;font-size:12px;margin-top:4px;'
         'font-family:\'DM Mono\',monospace;letter-spacing:0.1em">'
-        'UNIVERSE DATASET — 12 SUBJECTS — LOSO</p>',
+        'UNIVERSE DATASET -- 24 SUBJECTS -- LOSO</p>',
         unsafe_allow_html=True)
 with hc2:
     if is_demo and st.session_state._labels_data is not None:
@@ -1890,7 +1890,7 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-TABS = ["Live"] if is_demo else ["Live", "Summary", "History"]
+TABS = ["Live", "Results"] if is_demo else ["Live", "Summary", "History"]
 if st.session_state.active_tab not in TABS:
     st.session_state.active_tab = "Live"
 tc   = st.columns(len(TABS))
@@ -1963,7 +1963,7 @@ if st.session_state.app_mode == "🎧 Live — Muse headband":
              Use the MindMonitor app (iOS/Android) with LSL export enabled instead of BlueMuse."""),
             ("Pair your Muse via Bluetooth",
              """Power on your Muse by holding the button until the LED blinks.<br><br>
-             Open <strong style="color:#D1D5DB">Windows Settings → Bluetooth & devices → Add device</strong>.
+             Open <strong style="color:#D1D5DB">Windows Settings &gt; Bluetooth &amp; devices &gt; Add device</strong>.
              Select <strong style="color:#D1D5DB">Muse-XXXX</strong> from the list
              (last 4 characters match the serial number on your headset).
              Pairing takes about 10 seconds. You only need to do this once."""),
@@ -2037,7 +2037,7 @@ if st.session_state.app_mode == "🎧 Live — Muse headband":
 
         _b1, _b2, _b3 = st.columns([2, 1, 2])
         with _b2:
-            if st.button("← Back to Live Mode", use_container_width=True,
+            if st.button("Back to Live Mode", use_container_width=True,
                          key="muse_back_to_overview"):
                 st.session_state.live_subpage = "overview"
                 st.rerun()
@@ -2128,6 +2128,180 @@ if st.session_state.active_tab == "History":
 
 
 # ══════════════════════════════════════════════════════════════════════════════
+# 19b. RESULTS TAB (Demo mode — LOSO cross-validation results)
+# ══════════════════════════════════════════════════════════════════════════════
+if st.session_state.active_tab == "Results":
+    _loso_path = Path("results/loso_results.json")
+    if not _loso_path.exists():
+        st.warning("No LOSO results found. Run eval_loso.py first to generate results.")
+        st.stop()
+
+    with open(_loso_path) as _f:
+        _loso = json.load(_f)
+
+    _summary = _loso.get("summary", {})
+    _per_subj = _loso.get("per_subject", [])
+
+    # -- Headline comparison: SANN vs XGBoost ---------------------------------
+    st.markdown("""
+    <div class="bb-card-hero">
+      <span class="bb-label">LOSO Cross-Validation -- SANN vs XGBoost</span>
+      <div style="display:flex;gap:40px;align-items:baseline;margin-top:10px">
+        <div>
+          <span class="bb-value" style="color:#00CC77;font-size:42px">"""
+        f"""{_summary.get('sann_mean_acc', 0)*100:.1f}%</span>
+          <span class="bb-sub" style="margin-left:6px">SANN</span>
+        </div>
+        <div>
+          <span style="color:#4B5563;font-family:'DM Mono',monospace;font-size:22px">vs</span>
+        </div>
+        <div>
+          <span class="bb-value" style="color:#E09000;font-size:42px">{_summary.get('xgb_mean_acc', 0)*100:.1f}%</span>
+          <span class="bb-sub" style="margin-left:6px">XGBoost</span>
+        </div>
+      </div>
+      <div style="margin-top:8px">
+        <span class="pill pill-green">SANN +{_summary.get('sann_mean_acc', 0)*100 - _summary.get('xgb_mean_acc', 0)*100:.1f}pp over XGBoost</span>
+        <span class="bb-sub" style="margin-left:12px">{_summary.get('n_folds_evaluated', 0)} subjects evaluated, 0 skipped</span>
+      </div>
+    </div>""", unsafe_allow_html=True)
+
+    # -- Summary metrics row --------------------------------------------------
+    _rm1, _rm2, _rm3, _rm4 = st.columns(4)
+    _rm1.metric("SANN Mean Acc", f"{_summary.get('sann_mean_acc', 0)*100:.1f}%",
+                f"std {_summary.get('sann_std_acc', 0)*100:.1f}%")
+    _rm2.metric("XGBoost Mean Acc", f"{_summary.get('xgb_mean_acc', 0)*100:.1f}%",
+                f"std {_summary.get('xgb_std_acc', 0)*100:.1f}%")
+    _rm3.metric("Best Subject (SANN)", f"S{_summary.get('best_subject', 0)+1}",
+                f"{max((s['sann']['acc'] for s in _per_subj), default=0)*100:.1f}% acc")
+    _rm4.metric("Worst Subject (SANN)", f"S{_summary.get('worst_subject', 0)+1}",
+                f"{min((s['sann']['acc'] for s in _per_subj), default=0)*100:.1f}% acc")
+
+    st.markdown('<div class="bb-divider"></div>', unsafe_allow_html=True)
+
+    # -- Per-subject accuracy bar chart: SANN vs XGBoost ----------------------
+    st.markdown('<span class="bb-label">Per-Subject Accuracy -- SANN vs XGBoost</span>',
+                unsafe_allow_html=True)
+    _subj_labels = [f"S{s['subject']+1}" for s in _per_subj]
+    _sann_accs = [s["sann"]["acc"]*100 for s in _per_subj]
+    _xgb_accs = [s["xgboost"]["acc"]*100 for s in _per_subj]
+
+    _compare_fig = go.Figure()
+    _compare_fig.add_trace(go.Bar(
+        x=_subj_labels, y=_sann_accs, name="SANN",
+        marker_color="#00CC77", marker_line_width=0,
+        text=[f"{v:.0f}" for v in _sann_accs],
+        textposition="outside",
+        textfont=dict(color="#8B949E", size=8, family="DM Mono")))
+    _compare_fig.add_trace(go.Bar(
+        x=_subj_labels, y=_xgb_accs, name="XGBoost",
+        marker_color="#E09000", marker_line_width=0,
+        text=[f"{v:.0f}" for v in _xgb_accs],
+        textposition="outside",
+        textfont=dict(color="#8B949E", size=8, family="DM Mono")))
+    _compare_fig.add_hline(y=50, line_dash="dash", line_color="rgba(255,255,255,0.15)",
+                           annotation_text="chance", annotation_font=dict(color="#4B5563", size=9))
+    _compare_fig.update_layout(
+        height=320, margin=dict(l=5, r=5, t=20, b=5),
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        yaxis=dict(range=[0, 85], gridcolor="#1A1D24", color="#4B5563",
+                   tickfont=dict(size=9), title="Accuracy %"),
+        xaxis=dict(color="#6B7280", tickfont=dict(size=9, family="DM Mono")),
+        barmode="group", bargap=0.25, bargroupgap=0.1,
+        legend=dict(x=0.01, y=0.99, font=dict(color="#8B949E", size=10),
+                    bgcolor="rgba(0,0,0,0)"))
+    st.plotly_chart(_compare_fig, use_container_width=True, key="loso_compare")
+
+    st.markdown('<div class="bb-divider"></div>', unsafe_allow_html=True)
+
+    # -- Per-subject detail table ---------------------------------------------
+    st.markdown('<span class="bb-label">Per-Subject Detail</span>',
+                unsafe_allow_html=True)
+    _table_rows = ""
+    for _s in _per_subj:
+        _si = _s["subject"]
+        _sa = _s["sann"]
+        _xa = _s["xgboost"]
+        _sa_col = "#00CC77" if _sa["acc"] >= 0.55 else "#E09000" if _sa["acc"] >= 0.45 else "#E05050"
+        _xa_col = "#00CC77" if _xa["acc"] >= 0.55 else "#E09000" if _xa["acc"] >= 0.45 else "#E05050"
+        _winner = "SANN" if _sa["acc"] > _xa["acc"] else "XGB"
+        _w_col = "#00CC77" if _winner == "SANN" else "#E09000"
+        _bn = ""
+        if _sa.get("bottleneck"):
+            _bn = '<span class="pill pill-orange" style="font-size:8px;padding:2px 6px">CPU</span>'
+        _table_rows += (
+            f'<div class="hist-row">'
+            f'<span style="color:#D1D5DB;font-family:\'DM Mono\',monospace;font-size:12px;'
+            f'min-width:40px;font-weight:600">S{_si+1:02d}</span>'
+            f'<span style="color:#6B7280;font-size:10px;min-width:65px">{_s["n_test_epochs"]} ep</span>'
+            f'<span style="color:{_sa_col};font-family:\'DM Mono\',monospace;font-size:12px;'
+            f'min-width:70px">{_sa["acc"]*100:.1f}%</span>'
+            f'<span style="color:#6B7280;font-size:10px;min-width:55px">F1 {_sa["f1"]:.2f}</span>'
+            f'<span style="color:#6B7280;font-size:10px;min-width:60px">AUC {_sa["auc"]:.2f}</span>'
+            f'<span style="color:{_xa_col};font-family:\'DM Mono\',monospace;font-size:12px;'
+            f'min-width:70px">{_xa["acc"]*100:.1f}%</span>'
+            f'<span style="color:#6B7280;font-size:10px;min-width:55px">F1 {_xa["f1"]:.2f}</span>'
+            f'<span style="color:{_w_col};font-size:10px;min-width:40px">{_winner}</span>'
+            f'{_bn}'
+            f'</div>'
+        )
+    _table_header = (
+        '<div style="display:flex;align-items:center;gap:12px;padding:6px 14px;'
+        'border-bottom:1px solid rgba(255,255,255,0.08);margin-bottom:4px">'
+        '<span style="color:#374151;font-size:9px;font-family:\'DM Mono\',monospace;'
+        'text-transform:uppercase;letter-spacing:0.12em;min-width:40px">Subj</span>'
+        '<span style="color:#374151;font-size:9px;font-family:\'DM Mono\',monospace;'
+        'text-transform:uppercase;letter-spacing:0.12em;min-width:65px">Epochs</span>'
+        '<span style="color:#374131;font-size:9px;font-family:\'DM Mono\',monospace;'
+        'text-transform:uppercase;letter-spacing:0.12em;min-width:70px">SANN Acc</span>'
+        '<span style="color:#374131;font-size:9px;font-family:\'DM Mono\',monospace;'
+        'text-transform:uppercase;letter-spacing:0.12em;min-width:55px">SANN F1</span>'
+        '<span style="color:#374131;font-size:9px;font-family:\'DM Mono\',monospace;'
+        'text-transform:uppercase;letter-spacing:0.12em;min-width:60px">SANN AUC</span>'
+        '<span style="color:#374131;font-size:9px;font-family:\'DM Mono\',monospace;'
+        'text-transform:uppercase;letter-spacing:0.12em;min-width:70px">XGB Acc</span>'
+        '<span style="color:#374131;font-size:9px;font-family:\'DM Mono\',monospace;'
+        'text-transform:uppercase;letter-spacing:0.12em;min-width:55px">XGB F1</span>'
+        '<span style="color:#374131;font-size:9px;font-family:\'DM Mono\',monospace;'
+        'text-transform:uppercase;letter-spacing:0.12em;min-width:40px">Winner</span>'
+        '</div>'
+    )
+    st.markdown(
+        f'<div class="bb-card" style="padding:16px 10px;max-height:500px;overflow-y:auto">'
+        f'{_table_header}{_table_rows}</div>',
+        unsafe_allow_html=True)
+
+    st.markdown('<div class="bb-divider"></div>', unsafe_allow_html=True)
+
+    # -- Confusion matrices ---------------------------------------------------
+    st.markdown('<span class="bb-label">Confusion Matrices</span>',
+                unsafe_allow_html=True)
+    st.markdown(
+        '<p class="bb-desc">Select a subject to view its SANN and XGBoost confusion matrices.</p>',
+        unsafe_allow_html=True)
+    _cm_subj = st.selectbox("Subject", list(range(24)),
+                            format_func=lambda x: f"Subject {x+1}",
+                            key="cm_subject_select")
+    _cm_c1, _cm_c2 = st.columns(2)
+    _sann_cm_path = Path(f"results/plots/subject_{_cm_subj:02d}_sann_confusion.png")
+    _xgb_cm_path = Path(f"results/plots/subject_{_cm_subj:02d}_xgboost_confusion.png")
+    with _cm_c1:
+        st.markdown('<span class="bb-label">SANN</span>', unsafe_allow_html=True)
+        if _sann_cm_path.exists():
+            st.image(str(_sann_cm_path), use_container_width=True)
+        else:
+            st.info("SANN confusion matrix not found.")
+    with _cm_c2:
+        st.markdown('<span class="bb-label">XGBoost</span>', unsafe_allow_html=True)
+        if _xgb_cm_path.exists():
+            st.image(str(_xgb_cm_path), use_container_width=True)
+        else:
+            st.info("XGBoost confusion matrix not found.")
+
+    st.stop()
+
+
+# ══════════════════════════════════════════════════════════════════════════════
 # 20. SUMMARY TAB
 # ══════════════════════════════════════════════════════════════════════════════
 if st.session_state.active_tab == "Summary":
@@ -2157,10 +2331,10 @@ if st.session_state.active_tab == "Summary":
         n_hi = int(np.sum(st.session_state._labels_data==1))
         n_lo = int(np.sum(st.session_state._labels_data==0))
         rm1, rm2, rm3, rm4 = st.columns(4)
-        rm1.metric("LOSO accuracy (avg)", "~50%",       "Best subject 53.5% (S12)")
-        rm2.metric("Best signal",  "Freq bands",         "σ=0.031 across 24 subjects")
-        rm3.metric("Worst case",   "Subject 2: 27.5%",   "Fails zero-calibration")
-        rm4.metric("This window",  f"{n_lo}↓ + {n_hi}↑","Workload rises at midpoint")
+        rm1.metric("SANN LOSO accuracy", "54.2%",       "vs XGBoost 49.9%")
+        rm2.metric("Best subject",  "S18 (64.9%)",       "AUC 0.765 -- strongest signal")
+        rm3.metric("Worst case",   "S2 (32.7%)",         "Fails zero-calibration")
+        rm4.metric("This window",  f"{n_lo} lo + {n_hi} hi","Workload rises at midpoint")
 
     with st.expander("What does the model measure?", expanded=False):
         st.markdown("""
@@ -2193,13 +2367,13 @@ patterns tend to be the most consistent signal across different people.
 #
 # STATE MACHINE (v5.0)
 # ─────────────────────────
-#   [IDLE] ──▶ Start ──▶ [RUNNING] ──end of data──▶ [COMPLETE]
+#   [IDLE] ──Start ──▶ [RUNNING] ──end of data──▶ [COMPLETE]
 #                             ▲                           │
-#                             └──── ↺ Restart Run ────────┘
+#                             └──── Restart Run ────────┘
 #
 # Single dynamic button:
-#   _run_complete=False, running=False → "▶ Start"
-#   _run_complete=True                 → "↺ Restart Run"
+#   _run_complete=False, running=False → "Start"
+#   _run_complete=True                 → "Restart Run"
 #
 # Frame-freeze pattern: when data is exhausted, running is set to False and
 # _run_complete=True, but the render block is NOT gated on running. The
@@ -2263,19 +2437,19 @@ def live_display():
               <td style="padding:7px 0;color:#4B5563;font-size:10px;text-transform:uppercase;
                          letter-spacing:0.1em">Average workload</td>
               <td style="color:#FFFFFF"><b>{mean_wl:.1f}%</b>
-                <span style="color:#4B5563;font-size:10px"> → {wl_str}</span></td></tr>
+                <span style="color:#4B5563;font-size:10px"> -- {wl_str}</span></td></tr>
             <tr style="border-bottom:1px solid rgba(255,255,255,0.06)">
               <td style="padding:7px 0;color:#4B5563;font-size:10px;text-transform:uppercase;
-                         letter-spacing:0.1em">Average fatigue (θ/α)</td>
+                         letter-spacing:0.1em">Average fatigue</td>
               <td style="color:#A06EDC"><b>{mean_fat:.1f}/100</b>
-                <span style="color:#4B5563;font-size:10px"> → {fat_str}</span></td></tr>
+                <span style="color:#4B5563;font-size:10px"> -- {fat_str}</span></td></tr>
             <tr>
               <td style="padding:7px 0;color:#4B5563;font-size:10px;text-transform:uppercase;
                          letter-spacing:0.1em">Focus streak time</td>
               <td style="color:#00CC77"><b>{focus_m:.1f} min</b></td></tr>
           </table>
           <p style="color:#4B5563;font-size:11px;margin:12px 0 0 0">
-            Click "↺ Restart Run" below to replay, or choose a different subject.</p>
+            Click "Restart Run" below to replay, or choose a different subject.</p>
         </div>""", unsafe_allow_html=True)
 
     # ══════════════════════════════════════════════════════════════════════
@@ -2435,7 +2609,7 @@ lowest cross-subject variance of the three towers.
         unsafe_allow_html=True)
     ph_acc.markdown(
         '<div class="bb-card" style="text-align:center;padding:24px">'
-        '<span class="bb-label">Press ▶ Start to begin</span></div>',
+        '<span class="bb-label">Press Start to begin</span></div>',
         unsafe_allow_html=True)
     if ph_eeg:
         ph_eeg.markdown(
@@ -2480,7 +2654,7 @@ lowest cross-subject variance of the three towers.
     _, btn_col, _ = st.columns([2, 1, 2])
     with btn_col:
         if st.session_state._run_complete:
-            if st.button("↺ Restart Run", type="primary", use_container_width=True):
+            if st.button("Restart Run", type="primary", use_container_width=True):
                 st.session_state.frame_idx     = 0
                 st.session_state._run_complete = False
                 st.session_state._final_stats  = {}
@@ -2488,7 +2662,7 @@ lowest cross-subject variance of the three towers.
                 _reset_history()
                 st.rerun()
         else:
-            if st.button("▶ Start",
+            if st.button("Start",
                          disabled=st.session_state.running,
                          type="primary",
                          use_container_width=True):

@@ -157,3 +157,82 @@ f_eeg, f_phys, f_freq ──▶ AttentionFusion ◀──┘
 ```
 
 TOWER_DIM = 32, FUSION_DIM = 96 (3 × TOWER_DIM)
+
+---
+
+## Artifact Subspace Reconstruction (ASR)
+
+```python
+# Per-subject calibration from resting-state baselines (≥60s required)
+asr = asrpy.ASR(sfreq=256.0, cutoff=10.0)  # 10 SD — conservative (Chang et al., 2020)
+asr.fit(resting_state_raw)
+
+# Applied per-task after notch + bandpass:
+raw_eeg = asr.transform(raw_eeg)
+```
+
+ASR reconstructs high-variance subspaces using a clean-data covariance estimate. The 10 SD cutoff preserves neural signal while removing muscle/motion artifacts that contaminate beta-band power. Re-enabled 2026-05-26 after being disabled during debugging.
+
+Source: Chang et al. (2020), *NeuroImage* 213:116614
+
+---
+
+## Calibrated Threshold (Train-Time)
+
+```python
+# Grid search over temperature T and threshold on validation set per fold
+for T in np.arange(1.0, 3.0, 0.2):
+    scaled_logits = logits / T
+    probs = softmax(scaled_logits)[:, 1]
+    for thresh in np.arange(0.3, 0.75, 0.05):
+        f1 = f1_macro(labels, probs >= thresh)
+        # keep (T, thresh) with best F1
+
+# Saved to results/calibrated_thresholds.json per holdout subject
+```
+
+Temperature scaling reduces overconfidence (Guo et al., 2017). The calibrated threshold replaces the default 0.5 for deployment-realistic accuracy.
+
+---
+
+## Personalized LOSO Simulation (Eval-Time)
+
+Simulates the dashboard's live-mode personalization on holdout test data:
+
+```python
+# Warmup: first 5% of test epochs (min 10) — initialize Welford stats
+# Eval: remaining 95% — apply sliding personalized threshold
+
+def personalized_threshold(profile):
+    return clip(mu + 0.5 * sigma, 0.30, 0.80)
+
+# Welford update per epoch:
+count += 1
+delta = p - mean
+mean += delta / count
+M2 += delta * (p - mean)
+sigma = sqrt(M2 / max(count - 1, 1))
+```
+
+Reports "Personalized Deployed Accuracy" — the metric closest to real-world dashboard performance. Expected to exceed uncalibrated LOSO by +5-15%.
+
+Source: [[raw/Welford_1962.pdf]]
+
+---
+
+## Statistical Tests (LOSO Evaluation)
+
+```python
+# Paired Wilcoxon signed-rank test: SANN vs XGBoost per-subject accuracies
+stat, p = wilcoxon(sann_accs, xgb_accs)
+
+# Cohen's d effect size
+d = mean(sann - xgb) / std(sann - xgb, ddof=1)
+
+# Bootstrap 95% CIs (10,000 resamples, seed=42)
+for metric in [acc, f1, auc]:
+    boots = [resample.mean() for _ in range(10000)]
+    CI = [percentile(boots, 2.5), percentile(boots, 97.5)]
+```
+
+Required for publication per Demsar (2006, JMLR) and IEEE TBME editorial standards.

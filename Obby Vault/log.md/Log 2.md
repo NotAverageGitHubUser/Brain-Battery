@@ -1,6 +1,79 @@
 # Brain Battery — Log 2: LOSO Benchmark + Live-Mode UX Overhaul
 
-> Newest first. Companion to `Log 1.md`. Sessions: **2026-04-24**, **2026-04-25**.
+> Newest first. Companion to `Log 1.md`. Sessions: **2026-04-24**, **2026-04-25**, **2026-05-25**, **2026-05-26**.
+
+---
+
+## [2026-05-26] refactor | Resolved SOTA Methodological Gaps and Added Statistical Rigor
+
+**Branch:** `main`  **Commit:** uncommitted  **Files changed:** `Scripts/preprocessing1.py`, `Scripts/preprocessing2.py`, `Scripts/train.py`, `Scripts/eval_loso.py`, `requirements.txt`, wiki files
+
+**Summary:** Implemented 4-phase refactor to resolve critical gaps identified in the Literature Comparison Audit. No core architectural strengths were altered.
+
+**Phase 1 — Signal Integrity & Threshold Alignment:**
+- Re-enabled ASR in both preprocessing scripts (was `if False:` since debugging). Added `USE_ASR = True` toggle, try/except fallback, `asr_transform_fail` dropout counter. Output dir changes to `universe_processed_asr/` when ASR is on.
+- `train.py` now saves per-fold calibrated (T, threshold) to `results/calibrated_thresholds.json`
+- `eval_loso.py` loads calibrated thresholds and reports both uncalibrated (T=1.0, thr=0.5) and calibrated metrics per subject
+- Added `asrpy`, `mne`, `neurokit2` to `requirements.txt`
+
+**Phase 2 — Loss Dynamics:**
+- GRL effective weight: `0.2 * LAMBDA_DOMAIN * ramp` → `LAMBDA_DOMAIN * ramp` (max 0.02 → 0.1, per Ganin et al. 2016)
+- Contrastive loss: `LAMBDA_CONTRAST = 0.001` → `0.05` (per Eldele et al. 2023)
+
+**Phase 3 — Statistical Rigor & Deployment Simulation:**
+- Added `compute_statistics()`: paired Wilcoxon signed-rank test, 10k-bootstrap 95% CIs for acc/F1/AUC, Cohen's d
+- Added `simulate_personalization()`: Welford warmup on first 5% of holdout epochs, sliding μ+0.5σ threshold on remaining 95%
+- All new metrics appear in `loso_results.json` under `summary` and per-subject `sann_calibrated`/`sann_personalized`
+
+**Phase 4 — Wiki:**
+- Updated `Math_and_Metrics.md` with ASR, calibration, personalization, and statistical test documentation
+- Updated `Troubleshooting.md` with DirectML tensor device errors
+- Updated `Benchmarks.md` with refactor note (actual numbers pending retraining)
+
+**Next action:** Reprocess data on Kaggle with `USE_ASR = True`, retrain all 24 folds with updated loss weights, run `eval_loso.py` to generate comparative results.
+
+---
+
+## [2026-05-26] analysis | Full codebase peer review — Literature Comparison Audit
+
+**Branch:** `main`  **Commit:** uncommitted  **Files written:** `Obby Vault/Wiki/Literature_Comparison_Audit.md`
+
+**Summary:** Publication-grade peer review of the entire pipeline (preprocessing → SANN architecture → LOSO validation → Streamlit dashboard), benchmarked against Schirrmeister et al. (2017), Lawhern et al. (2018), Holm et al. (2009), Ganin et al. (2016), and 15 other SOTA references.
+
+**Key findings:**
+- **ASR disabled** (`preprocessing1.py:640`, `if False:`) is the single largest methodological gap — muscle artifacts contaminate β-band PSD features and likely drive the HIGH-workload prediction collapse
+- **EEGNet over-parameterized** (F1=16/F2=32 vs. reference F1=8/F2=16) — may increase cross-subject variance
+- **GRL effective weight capped at 0.02** — functionally inert; Ganin et al. recommend 0.1–0.5
+- **Eval uses fixed 0.5 threshold** while train calibrates per-fold — understates model performance
+- **No statistical tests** (Wilcoxon, bootstrap CIs) — required for publication
+- **Strengths:** SQI-gated fusion, entropy regularization, Welford personalization, fragment-isolated dashboard are genuine contributions above typical consumer-EEG literature
+
+**Verdict:** Architecture rated A− (model), B− (preprocessing), A (dashboard), C+ (publication readiness). Nine actionable upgrades ranked by impact.
+
+**Next action:** Re-enable ASR (plan approved), reprocess data, retrain, and A/B compare. Then add statistical tests to `eval_loso.py`.
+
+---
+
+## [2026-05-25] feature | Full 24-fold LOSO training pipeline + TKS showcase prep
+
+**Branch:** `main`  **Commit:** uncommitted (local edits)  **Files changed:** `Scripts/train.py`, `Scripts/eval_loso.py`
+
+**Summary:** Optimized both LOSO scripts for the full 24-subject run and kicked off training. Only Subject 17's checkpoint existed from April; now generating all 24. Also drafted the TKS showcase storyboard.
+
+**Key changes:**
+- `train.py` — vectorized `_compute_physio_stats` (175K-iteration Python loop → numpy one-liner)
+- `train.py` — precomputed instance-normalised EEG/physio in dataset init (fold-independent; saves ~2.4 GB redundant copying × 24 folds)
+- `train.py` — simplified `apply_fold_normalisation` to only z-score freq/sqi per fold
+- `train.py` — removed unused `import h5py` (caused ImportError; data is .npy)
+- `train.py` — added UTF-8 stdout wrapper + replaced Unicode box-drawing chars in prints (Windows cp1252 crash)
+- `eval_loso.py` — same precomputed instance norms in `load_data`; simplified `fold_normalize`
+- Created `.tmp/showcase_storyboard_draft.md` — 11-slide TKS showcase outline
+
+**Training status (as of 5:20 PM):** 14/24 folds complete on CPU (torch 2.11.0+cpu). ~38 min/fold average. torch-directml unavailable for Python 3.14. ETA: ~11:30 PM tonight.
+
+**Environment note:** Default `python` resolves to Hermes venv (no ML packages). Brain Battery needs `C:\Users\Brandon\AppData\Local\Python\bin\python.exe` (Python 3.14).
+
+**Next action:** After training completes, run `eval_loso.py` to generate `results/loso_results.json` + confusion matrix plots. Fill in Slide 6 of the storyboard with results. Send storyboard to Ali Ogston.
 
 ---
 

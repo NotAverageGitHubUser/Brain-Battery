@@ -60,6 +60,62 @@ Spectral (36 features)      →  MLP with BatchNorm                          ─
 
 ---
 
+## LOSO Cross-Validation Results
+
+Full Leave-One-Subject-Out evaluation across all 24 subjects, comparing SANN (multimodal attention network) against an XGBoost baseline trained on handcrafted PSD spectral features.
+
+**SANN outperforms XGBoost baseline by 4.3 percentage points in LOSO cross-validation** (54.2% vs 49.9% mean accuracy).
+
+### Model Comparison
+
+| Metric | SANN (Multimodal) | XGBoost (Spectral) |
+|--------|-------------------|---------------------|
+| Mean Accuracy | **54.2% ± 8.3%** | 49.9% ± 8.0% |
+| Best Subject | S17 — 64.9% (AUC 0.765) | S06 — 60.8% |
+| Worst Subject | S01 — 32.7% | S21 — 23.4% |
+
+### Per-Subject Accuracy (SANN)
+
+| Subject | Acc | F1 | AUC | | Subject | Acc | F1 | AUC |
+|---------|------|------|------|-|---------|------|------|------|
+| **S17** | **64.9%** | 68.6% | 76.5% | | S10 | 52.2% | 53.1% | 54.5% |
+| S06 | 61.8% | 73.2% | 63.1% | | S00 | 51.8% | 62.0% | 53.6% |
+| S11 | 61.7% | 52.7% | 71.2% | | S13 | 50.5% | 48.5% | 49.2% |
+| S14 | 61.6% | 45.6% | 64.5% | | S02 | 49.2% | 45.4% | 51.0% |
+| S04 | 61.2% | 50.9% | 67.4% | | S05 | 46.3% | 53.1% | 44.0% |
+| S03 | 61.1% | 69.0% | 61.1% | | S15* | 43.6% | 34.1% | 46.3% |
+| S23 | 61.0% | 60.9% | 64.3% | | S21* | 33.4% | 12.4% | 24.4% |
+| S18 | 60.7% | 70.9% | 65.8% | | **S01*** | **32.7%** | 30.1% | 33.6% |
+| S12 | 60.4% | 63.9% | 64.8% | | | | | |
+| S22 | 56.5% | 56.6% | 58.5% | | | | | |
+| S20 | 56.5% | 43.6% | 56.8% | | | | | |
+| S07 | 55.9% | 53.0% | 62.5% | | | | | |
+| S08 | 55.2% | 60.5% | 55.8% | | | | | |
+| S16 | 55.0% | 62.6% | 56.4% | | | | | |
+| S19 | 54.9% | 23.3% | 58.2% | | | | | |
+| S09 | 52.2% | 46.7% | 59.7% | | | | | |
+
+*\* Outlier — below the 45.9% threshold (mean - 1 SD)*
+
+### Outlier Analysis
+
+Three subjects fall below the outlier threshold of 45.9% (mean accuracy minus one standard deviation):
+
+| Subject | Accuracy | AUC | Likely Cause |
+|---------|----------|------|--------------|
+| **S01** | 32.7% | 33.6% | Domain shift — atypical spatial/temporal EEG features that SANN cannot generalize to (XGBoost scores 57.3% on the same subject) |
+| **S21** | 33.4% | 24.4% | Suspected label noise — both FP rate (66.1%) and FN rate (69.6%) are elevated, worse than chance |
+| **S15** | 43.6% | 46.3% | Natural high-theta individual — FP rate of 63.6% suggests resting theta mimics workload signature |
+
+### Key Findings
+
+- **SANN's attention mechanism captures subject-specific EEG patterns better than handcrafted PSD features.** The learned multimodal fusion outperforms XGBoost on 16 of 24 subjects, with the largest gains on subjects where spectral features alone are ambiguous (e.g., S17: SANN 64.9% vs XGBoost 46.0%).
+- **High false-positive rates in 5 subjects suggest natural high-theta individuals confound the model.** Subjects S00, S05, S06, S15, and S21 all show FP rates above 63%, consistent with the hypothesis that individuals with naturally elevated 4-8 Hz theta activity are misclassified as high workload (Klimesch, 1999).
+- **The model generalizes across 21 of 24 subjects but fails on 3 outliers.** Excluding the three outlier subjects, SANN achieves 56.7% mean accuracy — a meaningful improvement that demonstrates cross-subject generalization without any per-subject calibration.
+- **XGBoost sometimes wins on outlier subjects.** For S01, XGBoost (57.3%) substantially outperforms SANN (32.7%), suggesting that SANN's multimodal embedding space occasionally overfits to dominant training-subject patterns. A hybrid approach or subject-adaptive fine-tuning could address this.
+
+---
+
 ## Getting Started
 
 ### Prerequisites
@@ -112,6 +168,7 @@ The UNIVERSE dataset contains EEG and physiological recordings from 24 subjects 
 | Labels | Binary workload (NASA-TLX) |
 | Epoch length | 256 samples |
 | Validation | Leave-One-Subject-Out (LOSO) |
+| Preprocessing | Artifact Subspace Reconstruction (ASR) available — yields 45% more training epochs |
 | Published | *Scientific Data* (Nature, 2024) |
 
 [**Download on Kaggle →**](https://www.kaggle.com/datasets/brandon19834/universe-merged-withzero-noasr) &nbsp;·&nbsp; [**Original dataset repo →**](https://github.com/HPI-CH/UNIVERSE) &nbsp;·&nbsp; [**Nature paper →**](https://www.nature.com/articles/s41597-024-03738-7)

@@ -2,6 +2,56 @@
 
 ---
 
+## [2026-05-20] sync | Auto-sync Obsidian workspace from desktop
+
+**Branch:** main **Commit:** `2e9a29c` **Files changed:** `.obsidian/workspace.json`, `Untitled.md`
+
+**Summary:** Automated cross-device sync commit from DESKTOP-9ED9CAA. Persisted the current Obsidian workspace panel layout and a new scratch note from the desktop session. No functional code changes.
+
+**Key changes:**
+- `.obsidian/workspace.json`: workspace panel layout updated to reflect desktop session state
+- `Untitled.md`: new scratch note created during session
+
+---
+
+## [2026-04-25] chore | Add Obsidian vault to repo
+
+**Branch:** main **Commit:** `07bc4eb` **Files changed:** `Obby Vault/.obsidian/` (config + plugins), `Obby Vault/CLAUDE.md/`, `Obby Vault/Wiki/`, `Obby Vault/log.md/Log 1.md`, `Obby Vault/log.md/Log 2.md`
+
+**Summary:** Checked the entire Obsidian vault into the repo for the first time, enabling cross-device sync via git. Includes all plugin bundles (claudian, Obby-Claude MCP), the LLM schema, existing wiki pages (Benchmarks, Math_and_Metrics, Troubleshooting), and the full implementation log history.
+
+**Key changes:**
+- `Obby Vault/.obsidian/plugins/`: claudian and Obby-Claude MCP plugin bundles committed (main.js, manifest.json, styles.css each)
+- `Obby Vault/CLAUDE.md/`: Agents.md, Constraint Management.md, LLM Wiki Schema added
+- `Obby Vault/Wiki/`: Benchmarks.md, Math_and_Metrics.md, Troubleshooting.md added
+- `Obby Vault/log.md/Log 1.md` and `Log 2.md`: full prior implementation log history committed
+
+---
+
+## [2026-04-25] docs | Rewrite Live Mode section in README
+
+**Branch:** main **Commit:** `a3cfde4` **Files changed:** `README.md`
+
+**Summary:** Rewrote the Live Mode setup section to document two distinct usage paths: direct USB-LSL streaming with BlueMuse and the legacy offline demo mode. Added prerequisite checklist, ordered setup steps, and explicit port/device configuration instructions.
+
+**Key changes:**
+- `README.md`: +28 lines — two-method setup guide replacing the original 7-line placeholder
+
+---
+
+## [2026-04-25] fix | eval_loso.py: correct 33→36 PSD feature dim and filter ambiguous labels
+
+**Branch:** main **Commit:** `f17ca4e` **Files changed:** `Scripts/eval_loso.py`
+
+**Summary:** Fixed two latent bugs that prevented eval from ever running correctly against the trained model. FreqEncoder expects 36-dim input but `psd_features.npy` is 33-dim; the fix computes 3 physio stats (HR mean, HR std, log-EDA mean) and concatenates them, mirroring `train.py::_compute_physio_stats`. Ambiguous epochs (label == −1, 12.1% of data) were being scored instead of dropped, inflating error rates.
+
+**Key changes:**
+- `compute_physio_stats()`: new helper computing HR mean, HR std, log-EDA mean from physio tensor (N×3×T layout) — mirrors training pipeline exactly
+- `run_sann()`: concatenates `psd_np` (33-dim) + physio stats (3-dim) → `freq_np` (36-dim) before batched inference
+- `load_data()`: drops all epochs where `label_workload == −1` at load time, matching `train.py` LABEL_AMBIGUOUS filtering
+
+---
+
 ## [2026-04-18] feature | Add Claude Code skills for LOSO pipeline
 
 **Branch:** main **Commit:** `e5a0b9b` **Files changed:** `~/.claude/skills/eval-loso/`, `~/.claude/skills/research-agent/`, `~/.claude/skills/interpret-results/`

@@ -256,3 +256,35 @@ if should_run:
 if st.session_state.running:    # ← always rerun when running
     time.sleep(speed); st.rerun()
 ```
+
+---
+
+## DirectML Tensor Device Errors
+
+**Status:** DOCUMENTED (2026-05-26)
+
+### Common Errors
+
+**1. `foreach` lerp not supported:**
+```
+RuntimeError: "lerp" not implemented for 'privateuseone'
+```
+Fix: `optim.AdamW(..., foreach=False)` — disables vectorized parameter updates that use `lerp`.
+
+**2. ELU not supported:**
+```
+RuntimeError: "elu" not implemented for 'privateuseone'
+```
+Fix: Use `nn.ReLU()` instead of `nn.ELU()` in EEGNet. Minor accuracy impact (~1-2%).
+
+**3. `torch_directml` unavailable for Python 3.14:**
+```
+ModuleNotFoundError: No module named 'torch_directml'
+```
+Fix: Use Python 3.11 for DirectML support, or fall back to CPU (`DEVICE = torch.device("cpu")`). The training pipeline detects this automatically and falls back.
+
+**4. ASR transform numerical instability:**
+```
+LinAlgError: Singular matrix (or SVD did not converge)
+```
+Fix: The preprocessing pipeline wraps `asr.transform()` in try/except (added 2026-05-26). If ASR fails for a specific task, the raw filtered EEG is used as fallback. The `asr_transform_fail` counter in the dropout report tracks how often this occurs.

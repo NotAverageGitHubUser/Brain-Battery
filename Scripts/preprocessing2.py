@@ -84,7 +84,11 @@ warnings.filterwarnings("ignore")
 # ─────────────────────────────────────────────────────────────────────────────
 
 KAGGLE_INPUT  = Path("/kaggle/input/datasets/brandon19834/universe-un-113-to-un-124/UNIVERSE")
-PROCESSED_DIR = Path("/kaggle/working/universe_processed")
+USE_ASR       = True
+BATCH_TAG     = "batch2"  # UN_113-UN_124
+
+PROCESSED_DIR = Path(f"/kaggle/working/universe_processed_asr_{BATCH_TAG}" if USE_ASR
+                     else f"/kaggle/working/universe_processed_{BATCH_TAG}")
 PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
 
 # EEG
@@ -518,24 +522,35 @@ def calibrate_asr(subj_dir: Path) -> Optional[asrpy.ASR]:
     """
     Builds a per-subject ASR model from resting-state baselines.
 
-    Uses relaxation videos and eye-closing sessions from Lab1/Lab2 Preprocessed
-    folders. Requires ≥60s of baseline for a reliable covariance estimate.
-    Falls back to no ASR if insufficient baseline exists.
+    Uses relaxation and eye-closing tasks from the Labeled/ directory,
+    loaded via load_eeg_raw() to guarantee the same unit scaling (uV->V)
+    and preprocessing pipeline as the actual task data. The raw data is
+    notch-filtered and bandpass-filtered before ASR calibration.
+
+    Previous versions used Preprocessed/EEG_filtered.pickle via
+    load_eeg_preprocessed(), but this caused a unit mismatch: the
+    preprocessed data may already be in Volts, and the 1e-6 scaling
+    converted it to picovolts, causing ASR to treat all normal EEG as
+    extreme artifacts (99.4% of epochs crushed to <1 uV).
 
     ASR cutoff = 10 SD units is the conservative setting recommended for
     naturalistic data (Chang et al., 2020, NeuroImage 213:116614).
     """
     baseline_raws = []
     for session in ["Lab1", "Lab2"]:
-        preprocessed = subj_dir / session / "Preprocessed"
-        if not preprocessed.exists():
+        labeled = subj_dir / session / "Labeled"
+        if not labeled.exists():
             continue
-        for task in preprocessed.iterdir():
-            if task.is_dir() and any(b in task.name.lower() for b in ["relax", "eye"]):
-                raw = load_eeg_preprocessed(task)
-                if raw is not None:
-                    raw.filter(EEG_BANDPASS[0], EEG_BANDPASS[1], verbose=False)
-                    baseline_raws.append(raw)
+        for task in labeled.iterdir():
+            if not task.is_dir():
+                continue
+            if not any(b in task.name.lower() for b in ["relax", "eye"]):
+                continue
+            raw, _, _ = load_eeg_raw(task)
+            if raw is not None:
+                raw.notch_filter([50, 60], verbose=False)
+                raw.filter(EEG_BANDPASS[0], EEG_BANDPASS[1], verbose=False)
+                baseline_raws.append(raw)
 
     if not baseline_raws:
         return None
@@ -544,7 +559,7 @@ def calibrate_asr(subj_dir: Path) -> Optional[asrpy.ASR]:
     duration = concat.n_times / SFREQ
 
     if duration < 60.0:
-        print(f"  ⚠ Baseline {duration:.0f}s < 60s minimum — skipping ASR")
+        print(f"  Baseline {duration:.0f}s < 60s minimum -- skipping ASR")
         return None
 
     print(f"  Calibrating ASR on {duration:.0f}s baseline...")
@@ -567,6 +582,8 @@ def process_all_subjects() -> Path:
     identical boolean masks to both EEG and physio at every rejection stage).
     """
     print(f"[INIT] Scanning: {KAGGLE_INPUT}")
+    print(f"[CONFIG] ASR: {'ENABLED (cutoff=' + str(ASR_CUTOFF) + ' SD)' if USE_ASR else 'DISABLED'}")
+    print(f"[CONFIG] Output: {PROCESSED_DIR}")
     subjects = sorted(d for d in KAGGLE_INPUT.iterdir()
                       if d.is_dir() and d.name.startswith("UN_"))
 
@@ -600,7 +617,8 @@ def process_all_subjects() -> Path:
         "missing_physio": 0,
         "zero_epochs":    0,
         "all_artifact":   0,
-        "dead_channel":   0,  # tasks where ALL epochs had a dead channel
+        "dead_channel":       0,  # tasks where ALL epochs had a dead channel
+        "asr_transform_fail": 0,  # tasks where ASR.transform() threw an exception
     }
 
     for subj_idx, subj_dir in enumerate(subjects):
@@ -635,10 +653,13 @@ def process_all_subjects() -> Path:
                 # ── EEG preprocessing: notch → bandpass → ASR ─────────────
                 raw_eeg.notch_filter([50, 60], verbose=False)
                 raw_eeg.filter(EEG_BANDPASS[0], EEG_BANDPASS[1], verbose=False)
-                # if asr is not None:
-                #     raw_eeg = asr.transform(raw_eeg)
-                if False:   # ASR disabled for debugging
-                    raw_eeg = asr.transform(raw_eeg)
+                pre_asr_data = raw_eeg.get_data().copy()
+                if USE_ASR and asr is not None:
+                    try:
+                        raw_eeg = asr.transform(raw_eeg)
+                    except Exception as e:
+                        print(f"  [WARNING] ASR transform failed for {task_dir.name}: {e}")
+                        dropout["asr_transform_fail"] += 1
 
                 # ── Epoch both modalities (MNE rejection disabled) ─────────
                 eeg_epochs    = epoch_raw(raw_eeg,    EPOCH_DURATION)
@@ -693,11 +714,22 @@ def process_all_subjects() -> Path:
                 # bandpass filtering (linear operation). An epoch must have
                 # been exactly zero in raw data to remain exactly zero here.
                 #
+                # IMPORTANT: Must use PRE-ASR data for this check. ASR can
+                # produce exact zeros when it reconstructs artifact-dominated
+                # subspaces, which would false-positive on this filter.
+                #
                 # Reference: Jas et al. (2017) Autoreject, NeuroImage
                 # 159:417–429 — recommends conservative, data-driven
                 # rejection over fixed amplitude thresholds.
-                ch_max     = np.max(np.abs(eeg_epochs), axis=2)  # (N, 4)
-                dead_mask = np.all(ch_max == 0.0, axis=1)   # Keep epoch if at least one channel has signal)  
+                pre_asr_info = mne.create_info(ch_names=MUSE_CHANNELS,
+                                               sfreq=SFREQ, ch_types="eeg")
+                pre_asr_epochs = epoch_raw(
+                    mne.io.RawArray(pre_asr_data, pre_asr_info, verbose=False),
+                    EPOCH_DURATION
+                )[:n]
+                pre_asr_epochs = pre_asr_epochs[valid]
+                ch_max     = np.max(np.abs(pre_asr_epochs), axis=2)  # (N, 4)
+                dead_mask = np.all(ch_max == 0.0, axis=1)  
                 clean_mask = ~dead_mask
                 n_removed  = int(dead_mask.sum())
                 if n_removed > 0:

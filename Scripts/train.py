@@ -37,6 +37,7 @@ import io
 import os
 import random
 import shutil
+import json
 import sys
 import warnings
 from pathlib import Path
@@ -86,6 +87,9 @@ else:
     MODEL_DIR = Path("./models")
 
 MODEL_DIR.mkdir(parents=True, exist_ok=True)
+ROOT = Path(__file__).resolve().parent.parent
+RESULTS_DIR = ROOT / "results"
+RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 try:
     import torch_directml
     DEVICE = torch_directml.device()
@@ -100,7 +104,7 @@ BATCH_SIZE      = 128
 LEARNING_RATE   = 3e-4
 NUM_EPOCHS      = 60      # was 30 — more room after warmup (2026-05-24)
 LAMBDA_DOMAIN   = 0.1     # was 0.01 — stronger subject-bias removal (2026-05-24)
-LAMBDA_CONTRAST = 0.001   # Contrastive loss weight
+LAMBDA_CONTRAST = 0.05    # was 0.001 — stronger representation learning (2026-05-26)
 WARMUP_EPOCHS   = 12      # Epochs before adversarial/contrastive losses activate
 MIN_EPOCHS      = 25      # Must train at least this many epochs
 PATIENCE        = 12      # was 8 — allows longer convergence (2026-05-24)
@@ -620,6 +624,7 @@ def run() -> None:
     all_condition_results: dict[str, list[dict]] = {}
 
     conditions_to_run = [AblationConfig("full")] if RUN_ONLY_FULL else ABLATION_CONDITIONS
+    calibrated_thresholds = {}
 
     for cfg in conditions_to_run:
         print(f"\n{'='*60}")
@@ -706,7 +711,7 @@ def run() -> None:
                     lam_domain = lam_con = 0.0
                 else:
                     ramp       = (epoch - WARMUP_EPOCHS) / max(1, NUM_EPOCHS - WARMUP_EPOCHS)
-                    lam_domain = 0.2 * LAMBDA_DOMAIN * ramp
+                    lam_domain = LAMBDA_DOMAIN * ramp  # was 0.2 * LAMBDA_DOMAIN — 5x increase per Ganin et al. (2016)
                     lam_con    = LAMBDA_CONTRAST * ramp
 
                 epoch_loss = 0.0
@@ -807,9 +812,12 @@ def run() -> None:
                   f"WL F1={metrics['wl_f1']:.3f}  ST F1={metrics['st_f1']:.3f}  "
                   f"fatigue={metrics['fatigue_mean']:.3f}")
 
-            # Save attention weights only for the full model condition
             if cfg.name == "full":
                 np.save(MODEL_DIR / f"att_subj_{holdout_subj}.npy", att)
+                calibrated_thresholds[int(holdout_subj)] = {
+                    "T_wl": float(T_wl), "thr_wl": float(thr_wl),
+                    "T_st": float(T_st), "thr_st": float(thr_st),
+                }
 
             fold_results.append({
                 "subj":     int(holdout_subj),
@@ -820,7 +828,12 @@ def run() -> None:
 
         all_condition_results[cfg.name] = fold_results
 
-    # Print the ablation table
+    if calibrated_thresholds:
+        cal_path = RESULTS_DIR / "calibrated_thresholds.json"
+        with open(cal_path, "w") as f:
+            json.dump(calibrated_thresholds, f, indent=2)
+        print(f"\n[SAVED] {cal_path} ({len(calibrated_thresholds)} folds)")
+
     _print_ablation_table(all_condition_results)
 
     # Save all results to numpy for downstream analysis

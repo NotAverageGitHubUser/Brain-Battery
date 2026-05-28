@@ -166,14 +166,14 @@ def main():
     with open(SUMMARY_OUT, "w") as f:
         json.dump(research_summary, f, indent=2)
 
-    print(f"\n{'─'*60}")
+    print(f"\n{'='*60}")
     mc = research_summary["model_comparison"]
-    print(f"Winner:     {mc['winner']}  (Δacc = {mc['delta_acc']:.1%})")
-    print(f"SANN acc:   {mc['sann_mean_acc']:.1%} ± {mc['sann_std_acc']:.3f}")
-    print(f"XGBoost:    {mc['xgb_mean_acc']:.1%} ± {mc['xgb_std_acc']:.3f}")
+    print(f"Winner:     {mc['winner']}  (delta acc = {mc['delta_acc']:.1%})")
+    print(f"SANN acc:   {mc['sann_mean_acc']:.1%} +/- {mc['sann_std_acc']:.3f}")
+    print(f"XGBoost:    {mc['xgb_mean_acc']:.1%} +/- {mc['xgb_std_acc']:.3f}")
     print(f"Outliers:   {len(research_summary['outliers'])} subject(s) below threshold")
     if research_summary["bottleneck"]["detected"]:
-        print(f"⚠ Bottleneck: {research_summary['bottleneck']['recommendation']}")
+        print(f"[!] Bottleneck: {research_summary['bottleneck']['recommendation']}")
     print(f"\nSummary saved to {SUMMARY_OUT}")
     print("Ready for interpreter agent.")
 
