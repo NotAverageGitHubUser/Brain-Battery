@@ -80,14 +80,18 @@ set_seed(42)
 if os.path.exists("/kaggle/input"):
     # Adjust this path to where your merged .npy files are stored on Kaggle.
     # For local testing, point to the merged directory.
-    DATA_DIR = Path("/kaggle/input/datasets/brandon19834/universe-merged-withzero-noasr")
+    DATA_DIR = Path("/kaggle/input/universe-merged-asr")
     MODEL_DIR = Path("/kaggle/working/models")
 else:
     DATA_DIR = Path("./Data")   # local data folder
     MODEL_DIR = Path("./models")
 
 MODEL_DIR.mkdir(parents=True, exist_ok=True)
-ROOT = Path(__file__).resolve().parent.parent
+# ROOT: use __file__ when running as script; fall back to cwd in notebook/Kaggle
+try:
+    ROOT = Path(__file__).resolve().parent.parent
+except NameError:
+    ROOT = Path("/kaggle/working") if os.path.exists("/kaggle/working") else Path.cwd()
 RESULTS_DIR = ROOT / "results"
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 try:

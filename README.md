@@ -114,6 +114,18 @@ Three subjects fall below the outlier threshold of 45.9% (mean accuracy minus on
 - **The model generalizes across 21 of 24 subjects but fails on 3 outliers.** Excluding the three outlier subjects, SANN achieves 56.7% mean accuracy — a meaningful improvement that demonstrates cross-subject generalization without any per-subject calibration.
 - **XGBoost sometimes wins on outlier subjects.** For S01, XGBoost (57.3%) substantially outperforms SANN (32.7%), suggesting that SANN's multimodal embedding space occasionally overfits to dominant training-subject patterns. A hybrid approach or subject-adaptive fine-tuning could address this.
 
+### ASR Preprocessing Investigation
+
+Artifact Subspace Reconstruction (ASR) was added to the preprocessing pipeline and evaluated end-to-end. After fixing a unit-mismatch bug in calibration, ASR successfully cleaned artifacts and increased the usable training set by 45% (174k → 253k epochs). However, a full 24-fold LOSO retrain on ASR-cleaned data produced **52.4% SANN accuracy** vs the non-ASR baseline of **54.2%** — a 1.8pp regression.
+
+| Configuration | SANN | XGBoost | Wilcoxon p |
+|---|---|---|---|
+| Non-ASR (baseline, headline) | **54.2%** ± 8.3% | 49.9% | 0.013 |
+| ASR data + ASR-trained checkpoints | 52.4% ± 7.1% | 48.3% | 0.008 |
+| ASR + Welford personalization | 53.8% | — | — |
+
+ASR likely removes some discriminative high-amplitude signal alongside artifacts, and the rescued epochs may carry noisier labels. The non-ASR pipeline remains the canonical setup. ASR-trained checkpoints are preserved at `models_asr/` for future analysis.
+
 ---
 
 ## Getting Started

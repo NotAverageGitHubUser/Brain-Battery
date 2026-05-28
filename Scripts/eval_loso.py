@@ -45,13 +45,15 @@ _parser.add_argument("--tag", type=str, default="",
                      help="Tag suffix for output files (e.g., 'asr' -> loso_results_asr.json)")
 _parser.add_argument("--subject-offset", type=int, default=0,
                      help="Add N to subject IDs when loading checkpoints (maps ASR subjects to correct folds)")
+_parser.add_argument("--model-dir", type=str, default=None,
+                     help="Override MODEL_DIRS (default: <project>/models then /model)")
 _args, _ = _parser.parse_known_args()
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
 ROOT      = Path(__file__).resolve().parent.parent
 DATA_DIR  = Path(_args.data_dir) if _args.data_dir else ROOT / "Data"
 # Per-fold checkpoints: look in models/ (train.py output) then model/ (legacy)
-MODEL_DIRS = [ROOT / "models", ROOT / "model"]
+MODEL_DIRS = [Path(_args.model_dir)] if _args.model_dir else [ROOT / "models", ROOT / "model"]
 RESULTS   = ROOT / "results"
 TAG_SUFFIX = f"_{_args.tag}" if _args.tag else ""
 PLOTS_DIR = RESULTS / f"plots{TAG_SUFFIX}"
