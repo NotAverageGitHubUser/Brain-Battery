@@ -98,7 +98,13 @@ except ImportError:
 # CONFIG
 # ══════════════════════════════════════════════════════════════════════════════
 DATA_DIR       = "Data"
-MODEL_PATH     = "model/best_full_subj_17.pt"
+# Canonical LOSO checkpoints from train.py (May 25, 2026). The legacy "model/"
+# (singular) folder holds a stale April 14 checkpoint -- do not use.
+MODEL_DIR      = "models"
+MODEL_PATH_FMT = "models/best_full_subj_{}.pt"
+# Default fallback for Live Mode (no known held-out subject) -- S17 had the
+# highest LOSO accuracy (64.9%) so its checkpoint is the safest generic model.
+MODEL_PATH     = MODEL_PATH_FMT.format(17)
 KAGGLE_DATASET = "brandon19834/universe-merged-withzero-noasr"
 KAGGLE_URL     = "https://www.kaggle.com/datasets/brandon19834/universe-merged-withzero-noasr"
 DATA_FILES     = ["eeg.npy", "physio.npy", "label_workload.npy", "subjects.npy"]
@@ -1702,7 +1708,15 @@ if st.session_state.page == "home":
 # ══════════════════════════════════════════════════════════════════════════════
 # 15. LOAD MODEL  (moved before sidebar so model_diag is available there)
 # ══════════════════════════════════════════════════════════════════════════════
-model, model_status, model_diag = load_model(PT_PATH)
+# Honest LOSO replay: for replay subject N, load best_full_subj_N.pt -- the
+# checkpoint that was trained with subject N HELD OUT. Using a single checkpoint
+# for all subjects causes data leakage (the model has seen the replay subject
+# during training, inflating accuracy).
+_replay_subj_for_model = st.session_state.get("subject_idx", 17)
+_model_path_for_subject = MODEL_PATH_FMT.format(_replay_subj_for_model)
+if not os.path.exists(_model_path_for_subject):
+    _model_path_for_subject = MODEL_PATH  # fallback to S17 if subject ckpt missing
+model, model_status, model_diag = load_model(_model_path_for_subject)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
