@@ -16,7 +16,6 @@ Brain Battery implements a Subject-Agnostic Neural Network (SANN) for binary cog
 ---
 
 ## 1 — Strengths
-
 ### 1.1 Preprocessing Design
 
 **Joint rejection masks.** The pipeline applies identical boolean masks to EEG and physio at every rejection stage (amplitude, dead-channel). This is the correct approach for multimodal alignment and is explicitly documented in the module docstring. Misaligned rejection is a common but rarely discussed source of modality desynchronization in fusion architectures (Zheng & Lu, 2015; SEED dataset errors).
