@@ -144,7 +144,7 @@ pip install -r requirements.txt
 python -m streamlit run dashboard.py
 ```
 
-On first run, a setup screen appears automatically. Click **"Download from Google Drive"** — no account or API key required. The app downloads the dataset (~300 MB) and launches.
+On first run, a setup screen appears automatically. Click **"Download from Google Drive"** — no account or API key required. The app downloads the dataset (**~2.5 GB** — nine `.npy` files, nothing to unpack) and launches.
 
 ### Dataset
 
